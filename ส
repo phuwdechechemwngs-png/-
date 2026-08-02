@@ -1,0 +1,159 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+local ejectEvent = ReplicatedStorage:WaitForChild("SafezoneEjectEvent")
+
+-- ==========================================
+-- ตั้งค่าระบบ Safezone
+-- ==========================================
+local isSafezoneSystemActive = true
+local selectedPlayerName = ""
+
+local safezonePosition = Vector3.new(0, 10, 0)
+local safezoneSize = Vector3.new(50, 20, 50)
+
+-- ฟังก์ชันดึงรายชื่อผู้เล่นทั้งหมด
+local function getPlayerList()
+    local list = {}
+    for _, player in pairs(Players:GetPlayers()) do
+        table.insert(list, player.Name)
+    end
+    return list
+end
+
+-- ==========================================
+-- หน้าต่าง UI (พร้อมธีมสีรุ้ง)
+-- ==========================================
+local Window = Rayfield:CreateWindow({
+    Name = "🌈 Safezone Control Panel",
+    LoadingTitle = "กำลังโหลดระบบ...",
+    LoadingSubtitle = "by Safezone System",
+    ConfigurationSaving = {
+        Enabled = false
+    },
+    -- ปรับแต่งธีมเริ่มต้นเป็น Ocean/Dark
+    Theme = "Ocean"
+})
+
+-- 🎨 ระบบเปลี่ยนสีเมนูแบบ Rainbow Dynamic (ขอบและส่วนเน้นจะเปลี่ยนสีรุ้งหมุนเวียนไปเรื่อยๆ)
+task.spawn(function()
+    local hue = 0
+    while task.wait(0.03) do
+        hue = (hue + 0.005) % 1
+        local rainbowColor = Color3.fromHSV(hue, 0.8, 1)
+        
+        -- อัปเดตสีหลักของ Rayfield UI
+        if Rayfield.Flags then
+            Rayfield:ChangeTheme({
+                TextColor = Color3.fromRGB(255, 255, 255),
+                Background = Color3.fromRGB(25, 25, 25),
+                Topbar = Color3.fromRGB(35, 35, 35),
+                Shadow = rainbowColor,
+                NotificationBackground = Color3.fromRGB(20, 20, 20),
+                NotificationActionsBackground = Color3.fromRGB(35, 35, 35),
+                TabBackground = Color3.fromRGB(30, 30, 30),
+                TabStroke = rainbowColor,
+                TabBackgroundSelected = rainbowColor,
+                TabTextColor = Color3.fromRGB(240, 240, 240),
+                SelectedTabTextColor = Color3.fromRGB(255, 255, 255),
+                ElementBackground = Color3.fromRGB(35, 35, 35),
+                ElementBackgroundHover = Color3.fromRGB(45, 45, 45),
+                ElementStroke = rainbowColor,
+                SecondaryElementBackground = Color3.fromRGB(25, 25, 25),
+                SecondaryElementStroke = rainbowColor,
+                SliderBackground = rainbowColor,
+                SliderProgress = rainbowColor,
+                SliderStroke = rainbowColor,
+                ToggleBackground = Color3.fromRGB(45, 45, 45),
+                ToggleEnabled = rainbowColor,
+                ToggleDisabled = Color3.fromRGB(100, 100, 100),
+                ToggleEnabledStroke = rainbowColor,
+                ToggleDisabledStroke = Color3.fromRGB(60, 60, 60),
+                DropdownBackground = Color3.fromRGB(35, 35, 35),
+                DropdownText = Color3.fromRGB(240, 240, 240),
+                DropdownStroke = rainbowColor,
+                InputBackground = Color3.fromRGB(35, 35, 35),
+                InputStroke = rainbowColor,
+                PlaceholderColor = Color3.fromRGB(178, 178, 178)
+            })
+        end
+    end
+end)
+
+local Tab = Window:CreateTab("Safezone", 4483362458)
+
+-- 1. ปุ่มเปิด/ปิด ระบบ Safezone Kick
+Tab:CreateToggle({
+    Name = "เปิด/ปิด ระบบ Safezone Kick",
+    CurrentValue = true,
+    Flag = "SafezoneToggle",
+    Callback = function(Value)
+        isSafezoneSystemActive = Value
+        if Value then
+            Rayfield:Notify({Title = "ระบบ Safezone", Content = "เปิดใช้งานแล้ว", Duration = 2})
+        else
+            Rayfield:Notify({Title = "ระบบ Safezone", Content = "ปิดใช้งานแล้ว", Duration = 2})
+        end
+    end,
+})
+
+-- 2. Dropdown ค้นหาและเลือกรายชื่อผู้เล่น
+local PlayerDropdown = Tab:CreateDropdown({
+    Name = "เลือกผู้เล่นในเซิร์ฟเวอร์",
+    Options = getPlayerList(),
+    CurrentOption = {""},
+    MultipleOptions = false,
+    Flag = "PlayerSelectDropdown",
+    Callback = function(Option)
+        selectedPlayerName = Option[1] or ""
+    end,
+})
+
+-- 3. ปุ่มรีเฟรชรายชื่อคนในเซิร์ฟเวอร์
+Tab:CreateButton({
+    Name = "🔄 อัปเดตรายชื่อผู้เล่น",
+    Callback = function()
+        local updatedList = getPlayerList()
+        PlayerDropdown:Refresh(updatedList)
+        Rayfield:Notify({Title = "ระบบ", Content = "อัปเดตรายชื่อผู้เล่นเรียบร้อย", Duration = 2})
+    end,
+})
+
+-- 4. ปุ่มสั่งเตะออกจาก Safezone
+Tab:CreateButton({
+    Name = "⚡ เตะออกจาก Safezone",
+    Callback = function()
+        if not isSafezoneSystemActive then
+            Rayfield:Notify({Title = "แจ้งเตือน", Content = "ระบบถูกปิดใช้งานอยู่", Duration = 3})
+            return
+        end
+
+        if selectedPlayerName == "" then
+            Rayfield:Notify({Title = "แจ้งเตือน", Content = "กรุณาเลือกผู้เล่นจากรายชื่อก่อน", Duration = 3})
+            return
+        end
+
+        local targetPlayer = Players:FindFirstChild(selectedPlayerName)
+
+        if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            local hrp = targetPlayer.Character.HumanoidRootPart
+            local relativePos = hrp.Position - safezonePosition
+
+            local isInZone = math.abs(relativePos.X) <= (safezoneSize.X / 2) and
+                             math.abs(relativePos.Y) <= (safezoneSize.Y / 2) and
+                             math.abs(relativePos.Z) <= (safezoneSize.Z / 2)
+
+            if isInZone then
+                -- ยิงสัญญาณไปให้ Server ย้ายตำแหน่งผู้เล่น
+                ejectEvent:FireServer(selectedPlayerName)
+                Rayfield:Notify({Title = "สำเร็จ", Content = "ส่งคำสั่งย้าย " .. targetPlayer.Name .. " ออกจาก Safezone แล้ว", Duration = 3})
+            else
+                Rayfield:Notify({Title = "แจ้งเตือน", Content = targetPlayer.Name .. " ไม่ได้อยู่ใน Safezone", Duration = 3})
+            end
+        else
+            Rayfield:Notify({Title = "ผิดพลาด", Content = "ไม่พบผู้เล่น หรือผู้เล่นยังไม่เกิด", Duration = 3})
+        end
+    end,
+})
